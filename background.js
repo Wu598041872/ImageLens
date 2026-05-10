@@ -1,11 +1,14 @@
 const DEFAULT_SETTINGS = {
   provider: "gemini",
   apiMode: "direct",
+  imageProvider: "gemini",
   promptApiKey: "",
   promptModel: "gemini-3.1-pro-preview",
   imageGenerationEnabled: true,
   imageApiKey: "",
   imageModel: "gemini-3.1-flash-image-preview",
+  grsaiBaseUrl: "https://grsaiapi.com",
+  grsaiImageSize: "1K",
   geminiApiKey: "",
   geminiTextModel: "gemini-3.1-pro-preview",
   geminiImageModel: "gemini-3.1-flash-image-preview",
@@ -18,6 +21,7 @@ const DEFAULT_SETTINGS = {
 const DEFAULT_PROMPT_MODEL = "gemini-3.1-pro-preview";
 const LEGACY_PROMPT_MODEL = "gemini-2.5-flash";
 const DEFAULT_IMAGE_MODEL = "gemini-3.1-flash-image-preview";
+const DEFAULT_GRS_AI_IMAGE_MODEL = "nano-banana-2";
 const TEMP_IMAGE_MODEL = "imagen-4.0-generate-001";
 
 const VIEWER_DB_NAME = "image-lens-db";
@@ -235,9 +239,39 @@ async function generateImage(payload) {
 
   ensureImageApiKey(settings);
 
+  if (settings.imageProvider === "grsai") {
+    const result = await callGrsaiGenerate({
+      apiKey: settings.imageApiKey,
+      baseUrl: settings.grsaiBaseUrl,
+      model: resolveImageModel(settings),
+      prompt,
+      aspectRatio: payload.aspectRatio || settings.aspectRatio || "1:1",
+      imageSize: settings.grsaiImageSize || "1K"
+    });
+    const images = extractImagesFromGrsai(result);
+
+    if (images.length === 0) {
+      throw new Error("Nano Banana generation returned no images.");
+    }
+
+    const viewer = await saveViewerImages(images, prompt);
+    if (shouldOpenViewer) {
+      await openViewerTab();
+    }
+
+    return {
+      images,
+      provider: settings.imageProvider,
+      model: resolveImageModel(settings),
+      taskId: result.id || "",
+      status: result.status || "",
+      ...viewer
+    };
+  }
+
   const data = await callGeminiGenerateContent({
     apiKey: settings.imageApiKey,
-    model: settings.imageModel,
+    model: resolveImageModel(settings),
     contents: [
       {
         parts: [{ text: prompt }]
@@ -263,8 +297,8 @@ async function generateImage(payload) {
 
   return {
     images,
-    provider: settings.provider,
-    model: settings.imageModel,
+    provider: settings.imageProvider || settings.provider,
+    model: resolveImageModel(settings),
     ...viewer
   };
 }
@@ -296,6 +330,14 @@ function ensureImageApiKey(settings) {
   if (!settings.imageApiKey) {
     throw new Error("生图模型 API Key 尚未配置，请先打开设置页。");
   }
+}
+
+function resolveImageModel(settings) {
+  const model = String(settings.imageModel || "").trim();
+  if (settings.imageProvider === "grsai") {
+    return model && !model.startsWith("gemini-") ? model : DEFAULT_GRS_AI_IMAGE_MODEL;
+  }
+  return model || DEFAULT_IMAGE_MODEL;
 }
 
 async function callProxy(settings, path, payload) {
@@ -341,6 +383,35 @@ async function callGeminiGenerateContent({ apiKey, model, contents, generationCo
 
   return parseApiResponse(response);
 }
+async function callGrsaiGenerate({ apiKey, baseUrl, model, prompt, aspectRatio, imageSize }) {
+  const normalizedBaseUrl = normalizeGrsaiBaseUrl(baseUrl);
+  const response = await fetch(`${normalizedBaseUrl}/v1/api/generate`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`
+    },
+    body: JSON.stringify({
+      model,
+      prompt,
+      images: [],
+      aspectRatio,
+      imageSize,
+      replyType: "json"
+    })
+  });
+
+  const data = await parseApiResponse(response);
+  if (["failed", "violation"].includes(data?.status)) {
+    throw new Error(data?.error || `Nano Banana generation ${data.status}.`);
+  }
+  if (data?.status === "running") {
+    throw new Error(`Nano Banana task is still running (${data.id || "unknown task"}). Please try again later.`);
+  }
+
+  return data;
+}
+
 
 async function parseApiResponse(response) {
   const text = await response.text();
@@ -1554,6 +1625,16 @@ function extractImagesFromGemini(data) {
     .filter(Boolean);
 }
 
+function extractImagesFromGrsai(data) {
+  const results = Array.isArray(data?.results) ? data.results : [];
+  return results
+    .map((result) => {
+      const url = String(result?.url || "").trim();
+      return url ? { url } : null;
+    })
+    .filter(Boolean);
+}
+
 async function saveViewerImages(images, prompt) {
   await writeViewerPayload({
     id: VIEWER_RECORD_ID,
@@ -1581,6 +1662,11 @@ function normalizeImageUrl(url) {
 
 function ensureTrailingSlash(url) {
   return url.endsWith("/") ? url : `${url}/`;
+}
+
+function normalizeGrsaiBaseUrl(baseUrl) {
+  const normalized = String(baseUrl || "").trim() || "https://grsaiapi.com";
+  return normalized.replace(/\/+$/, "");
 }
 
 function clampImageCount(count) {

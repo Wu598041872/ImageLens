@@ -1,5 +1,22 @@
 const imageCache = new Map();
-const RATIO_OPTIONS = ["1:1", "3:4", "4:3", "9:16", "16:9"];
+const GEMINI_RATIO_OPTIONS = ["1:1", "3:4", "4:3", "9:16", "16:9"];
+const GRS_AI_RATIO_OPTIONS = [
+  "auto",
+  "1:1",
+  "16:9",
+  "9:16",
+  "4:3",
+  "3:4",
+  "3:2",
+  "2:3",
+  "5:4",
+  "4:5",
+  "21:9",
+  "1:4",
+  "4:1",
+  "1:8",
+  "8:1"
+];
 
 const state = {
   settings: null,
@@ -202,7 +219,12 @@ function bindEvents() {
 }
 
 function renderRatioSelect() {
-  els.ratioSelect.innerHTML = RATIO_OPTIONS.map((ratio) => {
+  const ratios = state.settings?.imageProvider === "grsai" ? GRS_AI_RATIO_OPTIONS : GEMINI_RATIO_OPTIONS;
+  if (!ratios.includes(state.panelData.aspectRatio)) {
+    state.panelData.aspectRatio = ratios[0] || "1:1";
+  }
+
+  els.ratioSelect.innerHTML = ratios.map((ratio) => {
     const selected = ratio === state.panelData.aspectRatio ? " selected" : "";
     return `<option value="${ratio}"${selected}>${ratio}</option>`;
   }).join("");
@@ -608,11 +630,11 @@ function renderInlineImages(images) {
   els.inlinePreview.classList.add("is-visible");
   els.inlineGrid.innerHTML = images
     .map((image, index) => {
-      const src = `data:${image.mimeType || "image/png"};base64,${image.base64Data}`;
+      const src = getGeneratedImageSrc(image);
       return `
         <article class="pg-preview-card">
           <div class="pg-preview-frame">
-            <img src="${src}" alt="generated preview ${index + 1}" />
+            <img src="${escapeHtml(src)}" alt="generated preview ${index + 1}" />
             <div class="pg-preview-overlay">
               <button class="pg-preview-action" data-role="download" data-index="${index}" type="button">下载图片</button>
               <button class="pg-preview-action" data-role="viewer" data-index="${index}" type="button">新页面打开</button>
@@ -626,8 +648,16 @@ function renderInlineImages(images) {
 
 function getImageDataUrl(index) {
   const image = state.currentJob?.images?.[index];
+  return getGeneratedImageSrc(image);
+}
+
+function getGeneratedImageSrc(image) {
   if (!image) return "";
-  return `data:${image.mimeType || "image/png"};base64,${image.base64Data}`;
+  if (image.url) return image.url;
+  if (image.base64Data) {
+    return `data:${image.mimeType || "image/png"};base64,${image.base64Data}`;
+  }
+  return "";
 }
 
 function triggerDownload(src, filename) {

@@ -36,8 +36,8 @@ copyPromptButton.addEventListener("click", async () => {
 downloadImagesButton.addEventListener("click", () => {
   const images = currentPayload?.images || [];
   images.forEach((image, index) => {
-    const src = `data:${image.mimeType || "image/png"};base64,${image.base64Data}`;
-    triggerDownload(src, `image-lens-${index + 1}.png`);
+    const src = getGeneratedImageSrc(image);
+    if (src) triggerDownload(src, `image-lens-${index + 1}.png`);
   });
 });
 
@@ -49,14 +49,32 @@ function renderImages(images) {
 
   gallery.innerHTML = images
     .map((image, index) => {
-      const src = `data:${image.mimeType || "image/png"};base64,${image.base64Data}`;
+      const src = getGeneratedImageSrc(image);
       return `
         <article class="glass card">
-          <img src="${src}" alt="generated ${index + 1}" />
+          <img src="${escapeHtml(src)}" alt="generated ${index + 1}" />
         </article>
       `;
     })
     .join("");
+}
+
+function escapeHtml(text) {
+  return String(text || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getGeneratedImageSrc(image) {
+  if (!image) return "";
+  if (image.url) return image.url;
+  if (image.base64Data) {
+    return `data:${image.mimeType || "image/png"};base64,${image.base64Data}`;
+  }
+  return "";
 }
 
 function triggerDownload(src, filename) {
