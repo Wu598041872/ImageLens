@@ -54,16 +54,44 @@
 
             <div id="image-settings-group" class="field-stack">
               <label class="field">
+                <span>生图接口</span>
+                <select name="imageProvider">
+                  <option value="gemini">Gemini 官方接口</option>
+                  <option value="grsai">Grsai nano-banana 接口</option>
+                </select>
+                <small>选择 Grsai 后会调用 /v1/api/generate，支持 nano-banana 系列模型。</small>
+              </label>
+
+              <label class="field">
                 <span>生图模型 API Key</span>
                 <input name="imageApiKey" type="password" placeholder="请填入你的 API Key" autocomplete="off" />
-                <small>如果识别和生图都使用 Gemini，可以填写同一个 API Key。</small>
+                <small>Gemini 使用 Google API Key；Grsai 请填写 grsai.ai 控制台获取的 API Key。</small>
               </label>
 
               <label class="field">
                 <span>生图模型</span>
-                <input name="imageModel" type="text" placeholder="gemini-3.1-flash-image-preview" />
-                <small>不同账号、地区或套餐的可用模型可能不同。</small>
+                <input name="imageModel" type="text" placeholder="gemini-3.1-flash-image-preview 或 nano-banana-2" />
+                <small>Grsai 支持 nano-banana、nano-banana-fast、nano-banana-2、nano-banana-pro 等模型。</small>
               </label>
+
+              <div id="grsai-settings-group" class="field-stack provider-fields">
+                <label class="field">
+                  <span>Grsai 基础节点</span>
+                  <select name="grsaiBaseUrl">
+                    <option value="https://grsaiapi.com">全球节点 https://grsaiapi.com</option>
+                    <option value="https://grsai.dakka.com.cn">国内节点 https://grsai.dakka.com.cn</option>
+                  </select>
+                </label>
+
+                <label class="field">
+                  <span>Grsai 分辨率</span>
+                  <select name="grsaiImageSize">
+                    <option value="1K">1K</option>
+                    <option value="2K">2K</option>
+                    <option value="4K">4K</option>
+                  </select>
+                </label>
+              </div>
             </div>
           </section>
 

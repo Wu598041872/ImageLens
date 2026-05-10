@@ -7,7 +7,7 @@
 
 
 
-当前版本基于 Gemini API 实现图片识别与生图能力。插件采用自备 API Key 模式：项目不会内置、提供或托管任何 API Key，用户需要在插件选项页填写自己的 API Key 后使用。
+当前版本基于 Gemini API 实现图片识别能力，并支持使用 Gemini 或 Grsai nano-banana 进行生图。插件采用自备 API Key 模式：项目不会内置、提供或托管任何 API Key，用户需要在插件选项页填写自己的 API Key 后使用。
 
 ## 功能特性
 
@@ -19,7 +19,7 @@
 - 支持直接编辑识别出来的提示词
 - 支持一键复制提示词
 - 支持在弹窗内直接生图
-- 支持选择生图比例：1:1、3:4、4:3、9:16、16:9
+- 支持选择生图比例：Gemini 常用比例，以及 Grsai nano-banana 的 auto、21:9、1:4、8:1 等扩展比例
 - 支持在新页面查看和下载生成图片
 - 深色液态玻璃风格界面
 
@@ -30,7 +30,15 @@
 - 图片识别模型：`gemini-3.1-pro-preview`
 - 图片生成模型：`gemini-3.1-flash-image-preview`
 
-不同账号、地区、套餐或 API 版本可能支持不同模型。如果遇到模型不可用，请到插件选项页修改模型名称，或参考 Gemini 官方文档确认当前可用模型。
+生图功能也可在设置页切换到 Grsai nano-banana 接口：
+
+- 全球节点：`https://grsaiapi.com/v1/api/generate`
+- 国内节点：`https://grsai.dakka.com.cn/v1/api/generate`
+- 默认模型：`nano-banana-2`
+- 支持模型示例：`nano-banana`、`nano-banana-fast`、`nano-banana-2`、`nano-banana-2-cl`、`nano-banana-2-4k-cl`、`nano-banana-pro`、`nano-banana-pro-cl`、`nano-banana-pro-vip`、`nano-banana-pro-4k-vip`
+- 支持分辨率：`1K`、`2K`、`4K`
+
+不同账号、地区、套餐或 API 版本可能支持不同模型。如果遇到模型不可用，请到插件选项页修改模型名称，或参考对应模型服务商的文档确认当前可用模型。
 
 ## 安装方式
 
@@ -47,8 +55,8 @@
 
 1. 打开插件选项页。
 2. 填写「识别图片模型 API Key」。
-3. 如需使用生图功能，开启「生图功能」，并填写「生图模型 API Key」。
-4. 如果识别和生图都使用 Gemini，同一个 API Key 可以填写到两个位置。
+3. 如需使用生图功能，开启「生图功能」，选择 Gemini 或 Grsai nano-banana 生图接口，并填写对应的「生图模型 API Key」。
+4. 如果识别和生图都使用 Gemini，同一个 API Key 可以填写到两个位置；如果生图使用 Grsai，请填写从 Grsai 控制台获取的 API Key。
 5. 打开任意包含图片的网页。
 6. 鼠标移动到图片上，图片左上角会出现插件按钮。
 7. 点击按钮后，插件会分析图片并生成提示词。
@@ -62,9 +70,9 @@
 - 插件不会内置作者的 API Key。
 - 插件不会向项目作者或第三方服务器上传你的 API Key。
 - API Key 会保存在当前浏览器的 `chrome.storage.local` 中。
-- 图片识别和生图请求会直接发送到用户配置的 Gemini API。
+- 图片识别请求会直接发送到用户配置的 Gemini API；生图请求会发送到用户选择的 Gemini 或 Grsai nano-banana 接口。
 - 当你点击识别图片时，插件会读取目标图片，并将图片数据发送给 Gemini API 用于分析。
-- 当你点击生图时，插件会将当前提示词发送给 Gemini API 用于生成图片。
+- 当你点击生图时，插件会将当前提示词、比例、分辨率等生图参数发送给用户选择的生图接口用于生成图片。
 - 项目作者不会收集、存储或分析你的网页内容、图片内容、提示词或生成结果。
 
 请注意：只要 API Key 填写在浏览器插件中，它就属于客户端持有。请妥善管理自己的 API Key，并根据需要在 API 平台设置额度、权限和风控规则。
@@ -86,7 +94,7 @@
 ```text
 .
 ├── manifest.json      # Chrome Manifest V3 配置
-├── background.js      # 后台逻辑、Gemini API 请求、设置读写
+├── background.js      # 后台逻辑、Gemini/Grsai API 请求、设置读写
 ├── content.js         # 网页注入逻辑、图片按钮、主弹窗交互
 ├── content.css        # 主弹窗与网页注入样式
 ├── options.html       # 插件选项页
@@ -130,9 +138,9 @@
 
 ### 能否支持其他模型厂商？
 
-当前版本主要围绕 Gemini API 实现，暂不内置其他模型厂商的适配。
+当前版本内置 Gemini 和 Grsai nano-banana 的生图适配，图片识别仍使用 Gemini。
 
-如果你希望接入其他模型厂商，可以基于本项目代码自行修改和适配。通常需要调整的部分包括：
+如果你希望继续接入其他模型厂商，可以基于本项目代码自行修改和适配。通常需要调整的部分包括：
 
 - `background.js` 中的 API 请求地址、鉴权方式和请求参数
 - 图片识别接口的输入格式与返回解析逻辑

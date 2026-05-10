@@ -1,8 +1,13 @@
+const DEFAULT_GEMINI_IMAGE_MODEL = "gemini-3.1-flash-image-preview";
+const DEFAULT_GRS_AI_IMAGE_MODEL = "nano-banana-2";
+
 const form = document.getElementById("settings-form");
 const statusEl = document.getElementById("status");
 const docButton = document.getElementById("open-doc");
 const imageGenerationEnabledField = document.querySelector('[name="imageGenerationEnabled"]');
+const imageProviderField = document.querySelector('[name="imageProvider"]');
 const imageSettingsGroup = document.getElementById("image-settings-group");
+const grsaiSettingsGroup = document.getElementById("grsai-settings-group");
 
 init();
 
@@ -33,11 +38,14 @@ form.addEventListener("submit", async (event) => {
   const payload = {
     provider: "gemini",
     apiMode: "direct",
+    imageProvider: formData.get("imageProvider") || "gemini",
     promptApiKey: formData.get("promptApiKey"),
     promptModel: formData.get("promptModel"),
     imageGenerationEnabled: getField("imageGenerationEnabled")?.checked || false,
     imageApiKey: formData.get("imageApiKey"),
     imageModel: formData.get("imageModel"),
+    grsaiBaseUrl: formData.get("grsaiBaseUrl") || "https://grsaiapi.com",
+    grsaiImageSize: formData.get("grsaiImageSize") || "1K",
     customProxyUrl: "",
     customProxyToken: "",
     autoAnalyze: getField("autoAnalyze")?.checked || false
@@ -54,16 +62,23 @@ form.addEventListener("submit", async (event) => {
 });
 
 imageGenerationEnabledField?.addEventListener("change", syncImageSettingsVisibility);
+imageProviderField?.addEventListener("change", () => {
+  syncImageModelForProvider();
+  syncImageSettingsVisibility();
+});
 
 docButton.addEventListener("click", () => {
+  const url =
+    imageProviderField?.value === "grsai"
+      ? "https://grsai.ai/zh/dashboard/api-keys"
+      : "https://ai.google.dev/gemini-api/docs/image-generation";
+
   if (chrome?.tabs?.create) {
-    chrome.tabs.create({
-      url: "https://ai.google.dev/gemini-api/docs/image-generation"
-    });
+    chrome.tabs.create({ url });
     return;
   }
 
-  window.open("https://ai.google.dev/gemini-api/docs/image-generation", "_blank", "noopener");
+  window.open(url, "_blank", "noopener");
 });
 
 function hydrateForm(settings) {
@@ -79,7 +94,26 @@ function hydrateForm(settings) {
     field.value = value;
   }
 
+  syncImageModelForProvider();
   syncImageSettingsVisibility();
+}
+
+function syncImageModelForProvider() {
+  const imageModelField = getField("imageModel");
+  if (!imageModelField || !imageProviderField) return;
+
+  if (imageProviderField.value === "grsai") {
+    imageModelField.placeholder = DEFAULT_GRS_AI_IMAGE_MODEL;
+    if (!imageModelField.value || imageModelField.value.startsWith("gemini-")) {
+      imageModelField.value = DEFAULT_GRS_AI_IMAGE_MODEL;
+    }
+    return;
+  }
+
+  imageModelField.placeholder = DEFAULT_GEMINI_IMAGE_MODEL;
+  if (!imageModelField.value || imageModelField.value.startsWith("nano-banana")) {
+    imageModelField.value = DEFAULT_GEMINI_IMAGE_MODEL;
+  }
 }
 
 function getField(name) {
@@ -89,6 +123,8 @@ function getField(name) {
 function syncImageSettingsVisibility() {
   const enabled = Boolean(imageGenerationEnabledField?.checked);
   imageSettingsGroup?.classList.toggle("is-hidden", !enabled);
+  const isGrsai = imageProviderField?.value === "grsai";
+  grsaiSettingsGroup?.classList.toggle("is-hidden", !enabled || !isGrsai);
 }
 
 function hasExtensionRuntime() {
